@@ -1,0 +1,194 @@
+"""CHIP-8 console: pygame window, keypad, sound, pause / step / reset.
+
+    python main.py roms/games/br8kout.ch8
+    python main.py roms/games/snek.ch8 --ipf 12
+
+Controls
+    CHIP-8 keypad   1 2 3 4 / Q W E R / A S D F / Z X C V
+    Space           pause / resume
+    N               step one instruction (while paused)
+    M               step one frame (while paused)
+    Backspace       reset the game
+    F1              trace on/off (prints to terminal)
+    + / -           more / fewer instructions per frame
+    Esc             quit
+    Drag a .ch8 file onto the window to load it.
+"""
+
+import argparse
+import array
+import os
+import sys
+
+os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+import pygame  # noqa: E402
+
+from chip8 import Chip8, Chip8Error, config  # noqa: E402
+
+STATUS_H = 24          # height of the status bar under the screen
+SAMPLE_RATE = 44100
+
+
+def make_beep():
+    """Build a square wave and return it as a looping pygame Sound."""
+    try:
+        pygame.mixer.init(frequency=SAMPLE_RATE, size=-16, channels=1)
+    except pygame.error:
+        return None                                   # no sound card: stay silent
+    period = SAMPLE_RATE // config.BEEP_FREQ
+    amp = int(32767 * config.BEEP_VOLUME)
+    samples = array.array("h", [amp if (i % period) < period // 2 else -amp
+                                for i in range(period * config.BEEP_FREQ // 10)])
+    if pygame.mixer.get_init()[2] == 2:               # some drivers force stereo
+        samples = array.array("h", [s for s in samples for _ in (0, 1)])
+    return pygame.mixer.Sound(buffer=samples.tobytes())
+
+
+class Console:
+    def __init__(self, rom_path, ipf, trace):
+        pygame.init()
+        self.scale = config.PIXEL_SIZE
+        self.width = config.SCREEN_W * self.scale
+        self.height = config.SCREEN_H * self.scale
+        self.window = pygame.display.set_mode((self.width, self.height + STATUS_H))
+        self.screen = pygame.Surface((config.SCREEN_W, config.SCREEN_H))
+        self.font = pygame.font.Font(None, 22)
+        self.clock = pygame.time.Clock()
+        self.beep = make_beep()
+        self.beep_playing = False
+
+        self.key_map = {pygame.key.key_code(k): v for k, v in config.KEY_LAYOUT.items()}
+
+        self.cpu = Chip8()
+        self.cpu.trace = trace
+        self.ipf = ipf
+        self.paused = False
+        self.message = ""
+        self.rom_name = ""
+        self.load(rom_path)
+
+    # ------------------------------------------------------------------
+    def load(self, path):
+        try:
+            self.cpu.load_rom_file(path)
+        except (OSError, Chip8Error) as e:
+            self.message = f"cannot load: {e}"
+            return
+        self.rom_name = os.path.basename(path)
+        self.paused = False
+        self.message = ""
+        pygame.display.set_caption(f"CHIP-8 - {self.rom_name}")
+
+    def reset(self):
+        self.cpu.reset()
+        self.paused = False
+        self.message = "reset"
+
+    # ------------------------------------------------------------------
+    def handle_events(self):
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                return False
+            if event.type == pygame.DROPFILE:
+                self.load(event.file)
+            elif event.type in (pygame.KEYDOWN, pygame.KEYUP):
+                down = event.type == pygame.KEYDOWN
+                if event.key in self.key_map:
+                    self.cpu.set_key(self.key_map[event.key], down)
+                elif down and not self.handle_hotkey(event.key):
+                    return False
+        return True
+
+    def handle_hotkey(self, key):
+        if key == pygame.K_ESCAPE:
+            return False
+        if key == pygame.K_SPACE:
+            self.paused = not self.paused
+            self.message = ""
+        elif key == pygame.K_BACKSPACE:
+            self.reset()
+        elif key == pygame.K_n and self.paused:
+            self.safe(self.cpu.step)
+            self.message = f"step  PC={self.cpu.pc:03X}"
+        elif key == pygame.K_m and self.paused:
+            self.safe(self.frame)
+            self.message = f"frame  PC={self.cpu.pc:03X}"
+        elif key == pygame.K_F1:
+            self.cpu.trace = not self.cpu.trace
+            self.message = f"trace {'on' if self.cpu.trace else 'off'}"
+        elif key in (pygame.K_PLUS, pygame.K_EQUALS, pygame.K_KP_PLUS):
+            self.ipf = min(self.ipf + 1, 1000)
+        elif key in (pygame.K_MINUS, pygame.K_KP_MINUS):
+            self.ipf = max(self.ipf - 1, 1)
+        return True
+
+    # ------------------------------------------------------------------
+    def frame(self):
+        """One 1/60 s frame: run some instructions, then tick the timers once."""
+        self.cpu.run_frame(self.ipf)
+        self.cpu.tick_timers()
+
+    def safe(self, fn):
+        try:
+            fn()
+        except Chip8Error as e:
+            self.paused = True
+            self.message = f"ERROR: {e}"
+            print("ERROR:", e, file=sys.stderr)
+
+    def update_sound(self):
+        want = self.cpu.beeping and not self.paused
+        if self.beep and want != self.beep_playing:
+            if want:
+                self.beep.play(loops=-1)
+            else:
+                self.beep.stop()
+            self.beep_playing = want
+
+    def draw(self):
+        if self.cpu.draw_flag:
+            on, off = config.COLOR_ON, config.COLOR_OFF
+            d = self.cpu.display
+            w = config.SCREEN_W
+            for y in range(config.SCREEN_H):
+                for x in range(w):
+                    self.screen.set_at((x, y), on if d[y * w + x] else off)
+            # each CHIP-8 pixel becomes a PIXEL_SIZE x PIXEL_SIZE square
+            pygame.transform.scale(self.screen, (self.width, self.height),
+                                   self.window.subsurface((0, 0, self.width, self.height)))
+            self.cpu.draw_flag = False
+
+        bar = pygame.Rect(0, self.height, self.width, STATUS_H)
+        self.window.fill((0, 0, 0), bar)
+        state = "PAUSED" if self.paused else "RUN"
+        text = f"{self.rom_name}  {state}  ipf={self.ipf}  fps={self.clock.get_fps():.0f}"
+        if self.message:
+            text += "  |  " + self.message
+        img = self.font.render(text, True, config.COLOR_ON)
+        self.window.blit(img, (6, self.height + 5))
+        pygame.display.flip()
+
+    def run(self):
+        running = True
+        while running:
+            running = self.handle_events()
+            if not self.paused:
+                self.safe(self.frame)
+            self.update_sound()
+            self.draw()
+            self.clock.tick(config.FPS)
+        pygame.quit()
+
+
+def main():
+    p = argparse.ArgumentParser(description="CHIP-8 console")
+    p.add_argument("rom", nargs="?", default="roms/tests/1-chip8-logo.ch8")
+    p.add_argument("--ipf", type=int, default=config.INSTRUCTIONS_PER_FRAME,
+                   help="instructions per frame (default %(default)s)")
+    p.add_argument("--trace", action="store_true", help="print every instruction")
+    args = p.parse_args()
+    Console(args.rom, args.ipf, args.trace).run()
+
+
+if __name__ == "__main__":
+    main()
