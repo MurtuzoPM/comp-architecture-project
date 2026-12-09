@@ -29,6 +29,11 @@ FONT = bytes([
     0xF0, 0x80, 0xF0, 0x80, 0x80,  # F
 ])
 
+# Kinds of memory access for the week 3 trace (stored in bits 12-13)
+FETCH = 0 << 12
+READ = 1 << 12
+WRITE = 2 << 12
+
 W = config.SCREEN_W
 H = config.SCREEN_H
 
@@ -44,6 +49,9 @@ class Chip8:
         self.rom = b""
         self.trace = False          # print every instruction (step 8)
         self.trace_out = sys.stdout
+        # Week 3: when this is a list, every memory access is appended to it
+        # as (kind << 12) | address, kind = FETCH / READ / WRITE.
+        self.mem_log = None
         self.reset()
 
     # ------------------------------------------------------------------
@@ -135,6 +143,9 @@ class Chip8:
         # FETCH: 2 bytes, high byte first
         opcode = (self.memory[pc] << 8) | self.memory[pc + 1]
         self.pc = (pc + 2) & 0xFFF
+        if self.mem_log is not None:
+            self.mem_log.append(FETCH | pc)
+            self.mem_log.append(FETCH | (pc + 1))
 
         if self.trace:
             self._print_trace(pc, opcode)
@@ -315,14 +326,23 @@ class Chip8:
                     self.I = (self.I + x + 1) & 0xFFFF
             case 0x65:                                    # FX65 load V0..VX
                 for i in range(x + 1):
-                    V[i] = self.memory[(self.I + i) & 0xFFF]
+                    V[i] = self._read(self.I + i)
                 if self.quirks.load_store_inc_i:
                     self.I = (self.I + x + 1) & 0xFFFF
             case _:
                 self._unknown(opcode)
 
+    def _read(self, addr):
+        addr &= 0xFFF
+        if self.mem_log is not None:
+            self.mem_log.append(READ | addr)
+        return self.memory[addr]
+
     def _write(self, addr, value):
-        self.memory[addr & 0xFFF] = value & 0xFF
+        addr &= 0xFFF
+        if self.mem_log is not None:
+            self.mem_log.append(WRITE | addr)
+        self.memory[addr] = value & 0xFF
 
     # DXYN: draw ----------------------------------------------------------
     def _draw(self, vx, vy, rows):
@@ -336,7 +356,7 @@ class Chip8:
                 if self.quirks.clip_sprites:
                     break
                 y %= H
-            sprite_byte = self.memory[(self.I + row) & 0xFFF]
+            sprite_byte = self._read(self.I + row)
             for bit in range(8):
                 if not (sprite_byte & (0x80 >> bit)):
                     continue

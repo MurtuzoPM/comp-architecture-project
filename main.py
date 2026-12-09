@@ -1,7 +1,8 @@
 """CHIP-8 console: pygame window, keypad, sound, pause / step / reset.
 
     python main.py roms/games/br8kout.ch8
-    python main.py roms/games/snek.ch8 --ipf 12
+    python main.py roms/games/flightrunner.ch8 --ipf 12
+    python main.py roms/games/br8kout.ch8 --record analysis/inputs/br8kout.json
 
 Controls
     CHIP-8 keypad   1 2 3 4 / Q W E R / A S D F / Z X C V
@@ -17,6 +18,7 @@ Controls
 
 import argparse
 import array
+import json
 import os
 import sys
 
@@ -45,7 +47,7 @@ def make_beep():
 
 
 class Console:
-    def __init__(self, rom_path, ipf, trace):
+    def __init__(self, rom_path, ipf, trace, record=None):
         pygame.init()
         self.scale = config.PIXEL_SIZE
         self.width = config.SCREEN_W * self.scale
@@ -59,7 +61,11 @@ class Console:
 
         self.key_map = {pygame.key.key_code(k): v for k, v in config.KEY_LAYOUT.items()}
 
-        self.cpu = Chip8()
+        # --record: save the keys of every frame, so the week 3 analysis can
+        # replay exactly this game. A fixed seed makes CXNN repeat too.
+        self.record_path = record
+        self.recorded = []
+        self.cpu = Chip8(seed=0 if record else None)
         self.cpu.trace = trace
         self.ipf = ipf
         self.paused = False
@@ -75,12 +81,16 @@ class Console:
             self.message = f"cannot load: {e}"
             return
         self.rom_name = os.path.basename(path)
+        self.cpu.rng.seed(0 if self.record_path else None)
+        self.recorded = []
         self.paused = False
         self.message = ""
         pygame.display.set_caption(f"CHIP-8 - {self.rom_name}")
 
     def reset(self):
         self.cpu.reset()
+        self.cpu.rng.seed(0 if self.record_path else None)
+        self.recorded = []                            # recording restarts too
         self.paused = False
         self.message = "reset"
 
@@ -125,8 +135,20 @@ class Console:
     # ------------------------------------------------------------------
     def frame(self):
         """One 1/60 s frame: run some instructions, then tick the timers once."""
+        if self.record_path:
+            self.recorded.append(sum(1 << k for k in range(16) if self.cpu.keys[k]))
         self.cpu.run_frame(self.ipf)
         self.cpu.tick_timers()
+
+    def save_recording(self):
+        if not self.record_path or not self.recorded:
+            return
+        os.makedirs(os.path.dirname(self.record_path) or ".", exist_ok=True)
+        with open(self.record_path, "w") as f:
+            json.dump({"rom": self.rom_name, "ipf": self.ipf, "seed": 0,
+                       "keys_per_frame": self.recorded}, f)
+        print(f"saved {len(self.recorded)} frames "
+              f"({len(self.recorded) / config.FPS:.0f} s) to {self.record_path}")
 
     def safe(self, fn):
         try:
@@ -177,6 +199,10 @@ class Console:
             self.update_sound()
             self.draw()
             self.clock.tick(config.FPS)
+            if self.record_path:
+                pygame.display.set_caption(
+                    f"CHIP-8 - {self.rom_name} - REC {len(self.recorded) / config.FPS:.0f} s")
+        self.save_recording()
         pygame.quit()
 
 
@@ -186,8 +212,10 @@ def main():
     p.add_argument("--ipf", type=int, default=config.INSTRUCTIONS_PER_FRAME,
                    help="instructions per frame (default %(default)s)")
     p.add_argument("--trace", action="store_true", help="print every instruction")
+    p.add_argument("--record", metavar="FILE",
+                   help="save the keys of every frame (for the week 3 analysis)")
     args = p.parse_args()
-    Console(args.rom, args.ipf, args.trace).run()
+    Console(args.rom, args.ipf, args.trace, args.record).run()
 
 
 if __name__ == "__main__":
