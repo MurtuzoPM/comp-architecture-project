@@ -26,3 +26,17 @@ def execute(cpu, opcode):
     product = cpu.V[x] * cpu.V[y]
     cpu.V[x] = product & 0xFF
     cpu.V[0xF] = (product >> 8) & 0xFF
+
+
+# ---- Used by the week 3 analysis (analysis/isa.py) -----------------------
+GROUP = "alu"          # "alu", "data" or "control"
+CYCLES = 1             # cost in cycles
+
+
+def matches_name(name):
+    return ENABLED and name == MNEMONIC.split()[0]
+
+
+def reads(opcode):
+    """V registers this instruction reads."""
+    return {(opcode >> 8) & 0xF, (opcode >> 4) & 0xF}
