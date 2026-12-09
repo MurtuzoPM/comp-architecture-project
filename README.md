@@ -87,6 +87,25 @@ You can also drag a `.ch8` file onto the window.
 
 Octo games usually use W A S D (keypad 5, 7, 8, 9) to move and E (keypad 6) for action.
 
+## Week 3: performance analysis
+
+```bash
+# optional: record 2 minutes of real play for each game (otherwise a random-key bot plays)
+.venv/bin/python main.py roms/games/br8kout.ch8 --record analysis/inputs/br8kout.json
+
+.venv/bin/python -m analysis.run_all     # tables, CSV and graphs (~10 s)
+./tools/build_report.sh                  # report/REPORT.md -> report/REPORT.pdf
+```
+
+| File | What it does |
+|---|---|
+| `analysis/variant.py` | games, DXYN cost per row, miss penalty (from the variant sheet) |
+| `analysis/isa.py` | instruction groups, cycle costs, registers read (for hazards) |
+| `analysis/profile.py` | plays a game for 2 min: IC, CPI, pipeline stalls, memory trace |
+| `analysis/cache.py` | cache simulator: size, block size, direct-mapped / 2-way / 4-way, LRU |
+| `analysis/run_all.py` | runs everything, writes `report/results.md` and `report/figures/` |
+| `report/REPORT.md` | the performance report |
+
 ## Extra instruction (variant sheet)
 
 **TODO:** not filled in yet. `chip8/extra.py` currently contains an *example*
