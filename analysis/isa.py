@@ -2,8 +2,6 @@
 its name, its group, its cost in cycles and which registers it reads/writes.
 """
 
-from chip8 import extra
-
 ALU = "arithmetic/logic"
 DATA = "data transfer"
 CONTROL = "control"
@@ -12,8 +10,6 @@ GROUPS = [ALU, DATA, CONTROL]
 
 def mnemonic(op):
     """Opcode -> pattern name from the assignment table, e.g. 0x8124 -> '8XY4'."""
-    if extra.matches(op):
-        return extra.MNEMONIC.split()[0]
     first, n, nn = op >> 12, op & 0xF, op & 0xFF
     if op == 0x00E0:
         return "00E0"
@@ -57,8 +53,6 @@ CALL_RETURN = {"2NNN", "00EE"}
 
 
 def group(name):
-    if name not in GROUP_OF and extra.matches_name(name):
-        return {"alu": ALU, "data": DATA, "control": CONTROL}[extra.GROUP]
     return GROUP_OF[name]
 
 
@@ -75,8 +69,6 @@ def cycles(name, op, draw_row_cost):
         return 1 + 3                  # always writes 3 bytes
     if name == "DXYN":
         return 1 + draw_row_cost * n
-    if extra.matches_name(name):
-        return extra.CYCLES
     return 1                          # arithmetic/logic and other transfers
 
 
@@ -95,8 +87,6 @@ def reads(name, op):
         return {0}
     if name == "FX55":
         return set(range(x + 1))
-    if extra.matches_name(name):
-        return extra.reads(op)
     return set()
 
 

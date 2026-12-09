@@ -1,13 +1,13 @@
-"""Team settings. Values marked VARIANT come from our variant sheet."""
+"""Console settings."""
 
 # ---- Screen -------------------------------------------------------------
 SCREEN_W = 64
 SCREEN_H = 32
 PIXEL_SIZE = 10                     # each CHIP-8 pixel = 10x10 window pixels
 
-# VARIANT: team colours (R, G, B). Replace with the colours from the sheet.
-COLOR_ON = (255, 176, 0)            # lit pixel
-COLOR_OFF = (20, 12, 28)            # background
+# Screen colours (R, G, B)
+COLOR_ON = (255, 255, 255)          # lit pixel
+COLOR_OFF = (0, 0, 0)               # background
 
 # ---- Timing -------------------------------------------------------------
 FPS = 60                            # frames per second, timers tick once per frame

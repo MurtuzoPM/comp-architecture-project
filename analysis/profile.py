@@ -79,6 +79,7 @@ class Profile:
 
 
 def profile_game(game, ipf=config.INSTRUCTIONS_PER_FRAME):
+    variant.check()
     frames = variant.PLAY_SECONDS * config.FPS
     masks, source = load_inputs(game, frames)
 

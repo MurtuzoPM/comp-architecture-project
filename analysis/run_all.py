@@ -289,6 +289,7 @@ def fig_amat(profiles, sweeps, ways):
 
 # ---------------------------------------------------------------------------
 def main():
+    variant.check()
     os.makedirs(FIGS, exist_ok=True)
     profiles, sweeps = [], {}
     for game in variant.GAMES:

@@ -46,10 +46,8 @@ You can also drag a `.ch8` file onto the window.
 |---|---|
 | `chip8/cpu.py` | machine state, fetch / decode / execute, timers, DXYN, trace |
 | `chip8/config.py` | colours, speed, keypad layout, quirks |
-| `chip8/extra.py` | the extra instruction from the variant sheet |
 | `main.py` | pygame console: 10×10 pixels, 60 FPS, keypad, beep, pause/step/reset |
 | `text_mode.py` | runs a ROM without a window and prints the screen as text |
-| `tools/make_extra_test.py` | builds `roms/extra_test.ch8` (hex test program for the extra instruction) |
 | `tests/test_cpu.py` | unit tests + test ROM checks |
 
 ## Design notes
@@ -93,21 +91,19 @@ Octo games usually use W A S D (keypad 5, 7, 8, 9) to move and E (keypad 6) for 
 # optional: record 2 minutes of real play for each game (otherwise a random-key bot plays)
 .venv/bin/python main.py roms/games/br8kout.ch8 --record analysis/inputs/br8kout.json
 
-.venv/bin/python -m analysis.run_all     # tables, CSV and graphs (~10 s)
-./tools/build_report.sh                  # report/REPORT.md -> report/REPORT.pdf
+.venv/bin/python -m analysis.run_all     # tables, CSV and graphs in report/ (~10 s)
 ```
 
 | File | What it does |
 |---|---|
-| `analysis/variant.py` | games, DXYN cost per row, miss penalty (from the variant sheet) |
+| `analysis/variant.py` | games, DXYN cost per row, miss penalty (from the variant sheet, not filled in yet) |
 | `analysis/isa.py` | instruction groups, cycle costs, registers read (for hazards) |
 | `analysis/profile.py` | plays a game for 2 min: IC, CPI, pipeline stalls, memory trace |
 | `analysis/cache.py` | cache simulator: size, block size, direct-mapped / 2-way / 4-way, LRU |
 | `analysis/run_all.py` | runs everything, writes `report/results.md` and `report/figures/` |
-| `report/REPORT.md` | the performance report |
 
-## Extra instruction (variant sheet)
+## Waiting for the variant sheet
 
-**TODO:** not filled in yet. `chip8/extra.py` currently contains an *example*
-(`5XY1`: VX = VX × VY low byte, VF = high byte) and `roms/extra_test.ch8` shows `A8 3`
-for 0x12 × 0x34 = 0x03A8. Replace both with the instruction from our sheet.
+* extra instruction + its hex test program (week 1, step 7)
+* team screen colours (`chip8/config.py`, now white on black)
+* the three games, DXYN cost per row and miss penalty (`analysis/variant.py`), then the performance report

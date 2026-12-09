@@ -6,7 +6,7 @@ This file has no pygame code, so it can be tested in a terminal.
 import random
 import sys
 
-from . import config, extra
+from . import config
 from .config import Quirks
 
 # Built-in font: 16 characters (0-F), 5 bytes each, 4 pixels wide.
@@ -168,11 +168,6 @@ class Chip8:
         nn = opcode & 0xFF            # lowest 8 bits
         nnn = opcode & 0xFFF          # lowest 12 bits
         V = self.V
-
-        # Extra instruction from our variant sheet (see extra.py)
-        if extra.matches(opcode):
-            extra.execute(self, opcode)
-            return
 
         # EXECUTE: switch on the first 4 bits
         match opcode >> 12:
