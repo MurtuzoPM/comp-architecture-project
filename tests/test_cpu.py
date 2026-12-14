@@ -1,9 +1,10 @@
-"""Unit tests for the CPU.  Run:  python -m unittest -v"""
+"""CPU checks.  Run:  python -m unittest -v"""
 
 import os
+import tempfile
 import unittest
 
-from chip8 import Chip8, Chip8Error
+from chip8 import Chip8, Chip8Error, config
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 
@@ -51,7 +52,7 @@ class TestInstructions(unittest.TestCase):
         for _ in range(3):
             cpu.step()
         self.assertEqual(cpu.V[0], 0xFF)
-        self.assertEqual(cpu.V[0xF], 0)     # borrow -> VF = 0
+        self.assertEqual(cpu.V[0xF], 0)     # borrow leaves VF clear
 
     def test_shift_uses_vy(self):
         cpu = cpu_with(0x6103, 0x8016)
@@ -73,7 +74,7 @@ class TestInstructions(unittest.TestCase):
         self.assertEqual(list(cpu.memory[0x300:0x303]), [2, 5, 4])
 
     def test_draw_xor_and_collision(self):
-        cpu = cpu_with(0xA050, 0xD015, 0xD015)   # font "0" drawn twice
+        cpu = cpu_with(0xA050, 0xD015, 0xD015)   # glyph "0", then the same sprite again
         cpu.step(); cpu.step()
         self.assertEqual(cpu.pixel(0, 0), 1)
         self.assertEqual(cpu.V[0xF], 0)
@@ -82,19 +83,19 @@ class TestInstructions(unittest.TestCase):
         self.assertEqual(cpu.V[0xF], 1)
 
     def test_draw_clips_at_edge(self):
-        cpu = cpu_with(0x603E, 0xA050, 0xD015)   # x = 62, sprite is 4 wide
+        cpu = cpu_with(0x603E, 0xA050, 0xD015)   # x = 62, sprite is wider than the remaining columns
         for _ in range(3):
             cpu.step()
         self.assertEqual(cpu.pixel(63, 0), 1)
-        self.assertEqual(cpu.pixel(0, 0), 0)      # not wrapped
+        self.assertEqual(cpu.pixel(0, 0), 0)      # the leftover columns are clipped, not wrapped
 
     def test_fx0a_waits_for_release(self):
         cpu = cpu_with(0xF30A)
         cpu.step()
-        self.assertEqual(cpu.pc, 0x200)           # still waiting
+        self.assertEqual(cpu.pc, 0x200)           # FX0A has not finished
         cpu.set_key(7, True)
         cpu.step()
-        self.assertEqual(cpu.pc, 0x200)           # pressed, not released yet
+        self.assertEqual(cpu.pc, 0x200)           # a press alone does not complete FX0A
         cpu.set_key(7, False)
         cpu.step()
         self.assertEqual(cpu.pc, 0x202)
@@ -106,18 +107,49 @@ class TestInstructions(unittest.TestCase):
             cpu.step()
 
 
+class TestPoke(unittest.TestCase):
+    def test_set_rejects_an_address_past_memory(self):
+        from text_mode import poke_memory
+        cpu = Chip8()
+        with self.assertRaises(Chip8Error):
+            poke_memory(cpu, "0x1000=1")
+        poke_memory(cpu, "0x1FF=3")
+        self.assertEqual(cpu.memory[0x1FF], 3)
+
+
+class TestRomLimits(unittest.TestCase):
+    def test_image_past_the_program_area_is_refused(self):
+        cpu = Chip8()
+        with self.assertRaises(Chip8Error):
+            cpu.load_rom(b"\x00" * (config.MAX_ROM_SIZE + 1))
+        self.assertEqual(cpu.rom, b"")
+
+    def test_oversized_file_reports_its_real_length(self):
+        cpu = Chip8()
+        extra = 50
+        blob = b"\x00" * (config.MAX_ROM_SIZE + extra)
+        handle = tempfile.NamedTemporaryFile(delete=False)
+        try:
+            handle.write(blob)
+            handle.close()
+            with self.assertRaises(Chip8Error) as caught:
+                cpu.load_rom_file(handle.name)
+            self.assertIn(str(len(blob)), str(caught.exception))
+            self.assertEqual(cpu.rom, b"")
+        finally:
+            os.remove(handle.name)
+
+
 class TestSuiteRoms(unittest.TestCase):
-    """Timendus test ROMs: compare the final screen with the expected result."""
+    """Timendus ROMs: the finished screen should match a known-good run."""
 
     def test_ibm_logo(self):
         cpu = run_rom("roms/tests/2-ibm-logo.ch8", 30)
-        self.assertEqual(cpu.pc, 0x228)           # reached the final loop
+        self.assertEqual(cpu.pc, 0x228)           # sitting in the final loop
         self.assertGreater(cpu.screen_text().count("#"), 200)
 
     def test_corax_and_flags_have_no_errors(self):
-        # The test ROMs draw a cross instead of a check mark on failure.
-        # A check mark sprite at the top-left means success; we compare
-        # the number of lit pixels with a known-good run.
+        # A failed check draws a cross. A known pixel count means every mark passed.
         for rom, frames, expected in [("roms/tests/3-corax+.ch8", 200, 563),
                                       ("roms/tests/4-flags.ch8", 400, 495)]:
             with self.subTest(rom=rom):

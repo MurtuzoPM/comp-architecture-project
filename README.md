@@ -1,7 +1,7 @@
 # CHIP-8 Emulator — COMP 3021 Final Project
 
-A CHIP-8 emulator written in Python. The CPU (`chip8/cpu.py`) has no graphics
-code; the console window (`main.py`) uses pygame-ce.
+Python CHIP-8 machine for the architecture course. The interpreter in
+`chip8/cpu.py` only tracks machine state. The window in `main.py` is pygame-ce.
 
 ## How to run
 
@@ -16,8 +16,10 @@ python3 -m venv .venv
 .venv/bin/python -m unittest -v                          # unit tests
 ```
 
-Timendus test ROMs that have a menu can be started on a specific test with
-`--set 0x1FF=N` in text mode, e.g. `text_mode.py roms/tests/5-quirks.ch8 --set 0x1FF=1 --frames 900`.
+Menu-driven Timendus ROMs can be pointed at one test with `--set` in text mode,
+for example `text_mode.py roms/tests/5-quirks.ch8 --set 0x1FF=1 --frames 900`.
+The address has to sit inside the 4 KB map, and the value has to be a single byte.
+A ROM larger than the space above `0x200` is refused before it is installed.
 
 ## Controls
 
@@ -38,29 +40,29 @@ Timendus test ROMs that have a menu can be started on a specific test with
 | + / - | more / fewer instructions per frame |
 | Esc | quit |
 
-You can also drag a `.ch8` file onto the window.
+A `.ch8` file can be dropped onto the window. Other file types are ignored.
 
 ## Project structure
 
 | File | What it does |
 |---|---|
-| `chip8/cpu.py` | machine state, fetch / decode / execute, timers, DXYN, trace |
-| `chip8/config.py` | colours, speed, keypad layout, quirks |
-| `main.py` | pygame console: 10×10 pixels, 60 FPS, keypad, beep, pause/step/reset |
-| `text_mode.py` | runs a ROM without a window and prints the screen as text |
-| `tests/test_cpu.py` | unit tests + test ROM checks |
+| `chip8/cpu.py` | registers, memory, fetch / decode / execute, timers, DXYN, trace |
+| `chip8/config.py` | colours, speed, keypad, quirks, maximum ROM size |
+| `main.py` | pygame window: 10×10 pixels, 60 FPS, keypad, beep, pause/step/reset |
+| `text_mode.py` | runs a ROM with no window and prints the screen as text |
+| `tests/test_cpu.py` | instruction checks, ROM size checks, and test-ROM screens |
 
 ## Design notes
 
-* **Main cycle**: fetch `opcode = (mem[pc] << 8) | mem[pc+1]`, `pc += 2`, decode X, Y, N, NN, NNN with
-  shifts and masks, execute with a `match` on the first 4 bits.
-* **Timing**: 60 frames per second, 11 instructions per frame (`--ipf` / `+ -` to change).
-  Both timers decrease once per frame, not once per instruction.
-* **DXYN**: sprite is XORed onto the screen, VF = 1 when a pixel is erased. The start
-  position wraps, pixels past the edge are cut off.
-* **Quirks** (`chip8/config.py`, original COSMAC VIP behaviour, as in the assignment table):
-  8XY1/2/3 reset VF; 8XY6/8XYE shift VY; FX55/FX65 increase I; DXYN waits for the next
-  frame; sprites are clipped; BNNN uses V0. FX0A finishes when the key is released.
+* **Main cycle**: read `opcode = (mem[pc] << 8) | mem[pc+1]`, advance `pc` by 2,
+  split out X, Y, N, NN, and NNN with shifts and masks, then `match` on the top nibble.
+* **Timing**: 60 frames per second and 11 instructions per frame (`--ipf`, or `+` / `-`).
+  Both timers step down once per frame, not once per opcode.
+* **DXYN**: the sprite is XORed into the framebuffer and VF becomes 1 if a lit pixel
+  is cleared. The anchor wraps; pixels that would leave the screen are dropped.
+* **Quirks** (`chip8/config.py`, COSMAC VIP, as in the assignment table):
+  8XY1/2/3 clear VF; 8XY6/8XYE shift VY; FX55/FX65 advance I; DXYN waits for the next
+  frame; sprites are clipped; BNNN adds V0. FX0A completes when the key goes up.
 
 ## Test status
 
@@ -99,11 +101,11 @@ Octo games usually use W A S D (keypad 5, 7, 8, 9) to move and E (keypad 6) for 
 | `analysis/variant.py` | games, DXYN cost per row, miss penalty (from the variant sheet, not filled in yet) |
 | `analysis/isa.py` | instruction groups, cycle costs, registers read (for hazards) |
 | `analysis/profile.py` | plays a game for 2 min: IC, CPI, pipeline stalls, memory trace |
-| `analysis/cache.py` | cache simulator: size, block size, direct-mapped / 2-way / 4-way, LRU |
-| `analysis/run_all.py` | runs everything, writes `report/results.md` and `report/figures/` |
+| `analysis/cache.py` | cache model: size, block size, direct-mapped / 2-way / 4-way, LRU |
+| `analysis/run_all.py` | runs the sweep and writes `report/results.md` plus `report/figures/` |
 
-## Waiting for the variant sheet
+## Still waiting on the variant sheet
 
-* extra instruction + its hex test program (week 1, step 7)
-* team screen colours (`chip8/config.py`, now white on black)
-* the three games, DXYN cost per row and miss penalty (`analysis/variant.py`), then the performance report
+* the extra instruction and its hex test program (week 1, step 7)
+* the team's screen colours (`chip8/config.py` is still white on black)
+* the three games, the DXYN per-row cost, and the miss penalty (`analysis/variant.py`), then the report
