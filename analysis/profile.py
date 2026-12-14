@@ -1,8 +1,8 @@
-"""Play a game for 2 minutes and measure it (week 3, steps 1-4).
+"""Play one game for two minutes and collect the week-3 counts.
 
-Input comes from a recording made with  `python main.py GAME --record FILE`
-or, if there is no recording, from a simple "bot" that presses random game keys
-(fixed seed, so every run gives the same numbers).
+Keys come from a recording (`python main.py GAME --record FILE`) when one
+exists. Otherwise a fixed-seed bot holds the usual movement keys, so a
+repeat run produces the same totals.
 """
 
 import json
@@ -15,11 +15,11 @@ from chip8 import Chip8, config
 from . import isa, variant
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
-BOT_KEYS = [0x5, 0x7, 0x8, 0x9, 0x6, 0x4]   # W A S D E Q: the usual Octo keys
+BOT_KEYS = [0x5, 0x7, 0x8, 0x9, 0x6, 0x4]   # keypad W A S D E Q, the usual Octo layout
 
 
 def bot_inputs(frames, seed=1):
-    """Random play: hold one key (or nothing) for 10-45 frames at a time."""
+    """Synthetic play: one key, or none, held for 10 to 45 frames."""
     rng = random.Random(seed)
     masks = []
     while len(masks) < frames:
@@ -43,12 +43,12 @@ def load_inputs(game, frames):
 class Profile:
     def __init__(self, game):
         self.game = game
-        self.by_name = Counter()          # instruction count per opcode pattern
-        self.by_group = Counter()         # instruction count per group
-        self.cycles_by_group = Counter()  # multi-cycle CPU cycles per group
-        self.taken = 0                    # taken jumps / skips / calls / returns
+        self.by_name = Counter()          # how often each opcode pattern ran
+        self.by_group = Counter()         # how often each instruction group ran
+        self.cycles_by_group = Counter()  # multi-cycle cost summed by group
+        self.taken = 0                    # jumps, skips, calls, and returns that diverted
         self.load_use_stalls = 0
-        self.trace = array("H")           # memory trace: (kind << 12) | address
+        self.trace = array("H")           # (kind << 12) | address for every touch
         self.input_source = ""
         self.frames = 0
 
@@ -66,11 +66,11 @@ class Profile:
 
     @property
     def cpu_time(self):
-        return self.cycles / variant.CLOCK_HZ          # = IC * CPI * clock cycle time
+        return self.cycles / variant.CLOCK_HZ          # IC * CPI * cycle time
 
     @property
     def pipeline_cycles(self):
-        # 5 stages: 4 cycles to fill, then 1 instruction per cycle + lost cycles
+        # Five stages: four cycles to fill, then one issue per cycle plus stalls.
         return 4 + self.ic + 2 * self.taken + self.load_use_stalls
 
     @property
@@ -97,7 +97,7 @@ def profile_game(game, ipf=config.INSTRUCTIONS_PER_FRAME):
         for k in range(16):
             cpu.set_key(k, bool(mask >> k & 1))
 
-        for _ in range(ipf):                      # same as Chip8.run_frame
+        for _ in range(ipf):                      # matches Chip8.run_frame, including the draw break
             pc = cpu.pc
             op = cpu.step()
             name = isa.mnemonic(op)
@@ -110,10 +110,10 @@ def profile_game(game, ipf=config.INSTRUCTIONS_PER_FRAME):
                 cost_cache[key] = isa.cycles(name, op, variant.DRAW_ROW_COST)
             p.cycles_by_group[group] += cost_cache[key]
 
-            # Pipeline: was the jump / skip taken?  (normal next pc = pc + 2)
+            # A control op is "taken" when the PC is not simply the next word.
             if group == isa.CONTROL and cpu.pc != pc + 2 and name != "0NNN":
                 p.taken += 1
-            # Pipeline: load-use hazard with the instruction just before
+            # Stall when this opcode reads a register the previous one loaded.
             if prev_loads and prev_loads & isa.reads(name, op):
                 p.load_use_stalls += 1
             prev_loads = isa.loads(name, op)

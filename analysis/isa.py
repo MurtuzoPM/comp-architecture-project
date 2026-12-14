@@ -1,6 +1,4 @@
-"""Information about each instruction that the week 3 analysis needs:
-its name, its group, its cost in cycles and which registers it reads/writes.
-"""
+"""Names, groups, cycle costs, and register use for the week-3 measurements."""
 
 ALU = "arithmetic/logic"
 DATA = "data transfer"
@@ -8,28 +6,34 @@ CONTROL = "control"
 GROUPS = [ALU, DATA, CONTROL]
 
 
+_NNN_GROUPS = (0x1, 0x2, 0xA, 0xB)
+_XNN_GROUPS = (0x3, 0x4, 0x6, 0x7, 0xC)
+
+
 def mnemonic(op):
-    """Opcode -> pattern name from the assignment table, e.g. 0x8124 -> '8XY4'."""
-    first, n, nn = op >> 12, op & 0xF, op & 0xFF
+    """Map a raw opcode to the assignment pattern, e.g. 0x8124 -> '8XY4'."""
+    high = op >> 12
+    nibble = op & 0xF
+    low = op & 0xFF
     if op == 0x00E0:
         return "00E0"
     if op == 0x00EE:
         return "00EE"
-    if first == 0x0:
+    if high == 0x0:
         return "0NNN"
-    if first in (0x1, 0x2, 0xA, 0xB):
-        return f"{first:X}NNN"
-    if first in (0x3, 0x4, 0x6, 0x7, 0xC):
-        return f"{first:X}XNN"
-    if first in (0x5, 0x9):
-        return f"{first:X}XY0"
-    if first == 0x8:
-        return f"8XY{n:X}"
-    if first == 0xD:
+    if high in _NNN_GROUPS:
+        return f"{high:X}NNN"
+    if high in _XNN_GROUPS:
+        return f"{high:X}XNN"
+    if high in (0x5, 0x9):
+        return f"{high:X}XY0"
+    if high == 0x8:
+        return f"8XY{nibble:X}"
+    if high == 0xD:
         return "DXYN"
-    if first == 0xE:
-        return f"EX{nn:02X}"
-    return f"FX{nn:02X}"
+    if high == 0xE:
+        return f"EX{low:02X}"
+    return f"FX{low:02X}"
 
 
 GROUP_OF = {
@@ -57,23 +61,23 @@ def group(name):
 
 
 def cycles(name, op, draw_row_cost):
-    """Cost of one instruction with the costs from the assignment."""
+    """Cycle cost from the assignment table for one executed opcode."""
     x, n = (op >> 8) & 0xF, op & 0xF
     if name in JUMPS or name in SKIPS or name == "FX0A":
-        return 2                      # FX0A loops back to itself like a jump
+        return 2                      # FX0A spins in place, same cost as a jump
     if name in CALL_RETURN:
         return 3
     if name in ("FX55", "FX65"):
-        return 1 + (x + 1)            # 1 cycle + 1 per byte
+        return 1 + (x + 1)            # one cycle plus one per register
     if name == "FX33":
-        return 1 + 3                  # always writes 3 bytes
+        return 1 + 3                  # three memory writes, every time
     if name == "DXYN":
         return 1 + draw_row_cost * n
-    return 1                          # arithmetic/logic and other transfers
+    return 1
 
 
 def reads(name, op):
-    """Set of V registers the instruction reads (for the load-use hazard)."""
+    """V registers this opcode reads. Used to spot a load-use stall."""
     x, y = (op >> 8) & 0xF, (op >> 4) & 0xF
     if name in ("3XNN", "4XNN", "7XNN", "EX9E", "EXA1",
                 "FX15", "FX18", "FX1E", "FX29", "FX33"):
@@ -81,7 +85,7 @@ def reads(name, op):
     if name in ("5XY0", "9XY0", "8XY1", "8XY2", "8XY3", "8XY4",
                 "8XY5", "8XY7", "DXYN"):
         return {x, y}
-    if name in ("8XY0", "8XY6", "8XYE"):      # shifts read VY (our quirk)
+    if name in ("8XY0", "8XY6", "8XYE"):      # VIP shifts and copies read VY
         return {y}
     if name == "BNNN":
         return {0}
@@ -91,7 +95,7 @@ def reads(name, op):
 
 
 def loads(name, op):
-    """Set of V registers loaded FROM MEMORY by this instruction."""
+    """V registers filled from memory by this opcode."""
     if name == "FX65":
         return set(range(((op >> 8) & 0xF) + 1))
     return set()

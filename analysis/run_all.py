@@ -1,4 +1,4 @@
-"""Week 3: run the whole performance analysis and write tables + graphs.
+"""Week 3: measure every game and write the tables and graphs.
 
     python -m analysis.run_all
 
@@ -41,7 +41,7 @@ ASSOC_NAME = {1: "direct-mapped", 2: "2-way", 4: "4-way"}
 
 # ---------------------------------------------------------------------------
 def cache_sweep(p):
-    """Every valid (size, block, ways) for one game -> dict of Cache objects."""
+    """One Cache per legal (size, block, ways) combination for this trace."""
     results = {}
     for size in variant.CACHE_SIZES:
         for block in variant.BLOCK_SIZES:
@@ -52,7 +52,7 @@ def cache_sweep(p):
 
 
 def footprint(p):
-    """Distinct bytes touched, and how the accesses split by kind."""
+    """How many distinct bytes were touched, and the split by access kind."""
     kinds = {0: 0, 1: 0, 2: 0}
     addrs = set()
     for e in p.trace:
@@ -215,7 +215,7 @@ def fig_cpi(profiles):
 
 
 def fig_miss_by_block(profiles, sweeps, ways):
-    """Miss rate vs cache size, one line per block size (fixed associativity)."""
+    """Miss rate against cache size, one line per block size."""
     fig, axes = plt.subplots(1, len(profiles), figsize=(7.2, 2.6), sharey=True)
     for ax, p in zip(axes, profiles):
         sw = sweeps[p.game]
@@ -262,7 +262,7 @@ def fig_miss_by_assoc(profiles, sweeps, block):
 
 
 def fig_amat(profiles, sweeps, ways):
-    """AMAT vs cache size with the best block size at each point."""
+    """AMAT against cache size, using the best block size at each point."""
     fig, ax = plt.subplots(figsize=(6.4, 2.6))
     for i, p in enumerate(profiles):
         sw = sweeps[p.game]
