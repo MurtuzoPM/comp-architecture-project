@@ -1,4 +1,4 @@
-"""CHIP-8 console: pygame window, keypad, sound, pause / step / reset.
+"""Playable CHIP-8 window: keypad, beep, pause, step, and reset.
 
     python main.py roms/games/br8kout.ch8
     python main.py roms/games/flightrunner.ch8 --ipf 12
@@ -27,21 +27,23 @@ import pygame  # noqa: E402
 
 from chip8 import Chip8, Chip8Error, config  # noqa: E402
 
-STATUS_H = 24          # height of the status bar under the screen
+STATUS_H = 24          # pixels reserved under the playfield for the status line
 SAMPLE_RATE = 44100
+ROM_SUFFIX = ".ch8"
 
 
 def make_beep():
-    """Build a square wave and return it as a looping pygame Sound."""
+    """Square wave used while the sound timer is running. None if audio is missing."""
     try:
         pygame.mixer.init(frequency=SAMPLE_RATE, size=-16, channels=1)
     except pygame.error:
-        return None                                   # no sound card: stay silent
+        return None
     period = SAMPLE_RATE // config.BEEP_FREQ
     amp = int(32767 * config.BEEP_VOLUME)
-    samples = array.array("h", [amp if (i % period) < period // 2 else -amp
-                                for i in range(period * config.BEEP_FREQ // 10)])
-    if pygame.mixer.get_init()[2] == 2:               # some drivers force stereo
+    half = period // 2
+    length = period * config.BEEP_FREQ // 10
+    samples = array.array("h", [amp if (i % period) < half else -amp for i in range(length)])
+    if pygame.mixer.get_init()[2] == 2:               # driver opened the device in stereo
         samples = array.array("h", [s for s in samples for _ in (0, 1)])
     return pygame.mixer.Sound(buffer=samples.tobytes())
 
@@ -61,8 +63,8 @@ class Console:
 
         self.key_map = {pygame.key.key_code(k): v for k, v in config.KEY_LAYOUT.items()}
 
-        # --record: save the keys of every frame, so the week 3 analysis can
-        # replay exactly this game. A fixed seed makes CXNN repeat too.
+        # --record stores one key mask per frame so the analysis can replay
+        # this session. Seeding the RNG keeps CXNN repeatable too.
         self.record_path = record
         self.recorded = []
         self.cpu = Chip8(seed=0 if record else None)
@@ -90,9 +92,16 @@ class Console:
     def reset(self):
         self.cpu.reset()
         self.cpu.rng.seed(0 if self.record_path else None)
-        self.recorded = []                            # recording restarts too
+        self.recorded = []                            # a reset starts a new recording
         self.paused = False
         self.message = "reset"
+
+    def _load_dropped(self, path):
+        """Accept a dropped file only when it is a CHIP-8 ROM."""
+        if not path.lower().endswith(ROM_SUFFIX):
+            self.message = "drop a .ch8 file"
+            return
+        self.load(path)
 
     # ------------------------------------------------------------------
     def handle_events(self):
@@ -100,7 +109,7 @@ class Console:
             if event.type == pygame.QUIT:
                 return False
             if event.type == pygame.DROPFILE:
-                self.load(event.file)
+                self._load_dropped(event.file)
             elif event.type in (pygame.KEYDOWN, pygame.KEYUP):
                 down = event.type == pygame.KEYDOWN
                 if event.key in self.key_map:
@@ -134,7 +143,7 @@ class Console:
 
     # ------------------------------------------------------------------
     def frame(self):
-        """One 1/60 s frame: run some instructions, then tick the timers once."""
+        """One 1/60 s of machine time: a burst of opcodes, then one timer tick."""
         if self.record_path:
             self.recorded.append(sum(1 << k for k in range(16) if self.cpu.keys[k]))
         self.cpu.run_frame(self.ipf)

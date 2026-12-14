@@ -1,4 +1,4 @@
-"""Run a ROM without a window and print the screen as text.
+"""Run a ROM with no window and print the framebuffer as text.
 
 Examples:
     python text_mode.py roms/tests/2-ibm-logo.ch8
@@ -14,6 +14,22 @@ from chip8 import Chip8, Chip8Error
 from chip8 import config
 
 
+def poke_memory(cpu, item):
+    """Write one byte given as ADDR=VAL. Both sides accept 0x hex or decimal.
+
+    Addresses outside the 4 KB map, and values outside a byte, are rejected
+    before they can wrap or raise from the raw buffer.
+    """
+    addr_text, val_text = item.split("=", 1)
+    addr = int(addr_text, 0)
+    val = int(val_text, 0)
+    if not 0 <= addr < config.MEMORY_SIZE:
+        raise Chip8Error(f"poke address out of range: {addr:#x}")
+    if not 0 <= val <= 0xFF:
+        raise Chip8Error(f"poke value out of range: {val}")
+    cpu.memory[addr] = val
+
+
 def main():
     p = argparse.ArgumentParser(description="CHIP-8 in text mode")
     p.add_argument("rom")
@@ -27,12 +43,11 @@ def main():
 
     cpu = Chip8(seed=0)
     cpu.load_rom_file(args.rom)
-    for item in args.set:
-        addr, val = item.split("=")
-        cpu.memory[int(addr, 0)] = int(val, 0)
     cpu.trace = args.trace
 
     try:
+        for item in args.set:
+            poke_memory(cpu, item)
         for _ in range(args.frames):
             cpu.run_frame(args.ipf)
             cpu.tick_timers()
