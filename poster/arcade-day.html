@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>CHIP-8 Arcade — COMP 3021</title>
+  <style>
+    @page { size: A4 portrait; margin: 12mm; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      font-family: "Segoe UI", Helvetica, Arial, sans-serif;
+      color: #f4f1ea;
+      background: #111;
+    }
+    .sheet {
+      width: 210mm;
+      height: 297mm;
+      margin: 0 auto;
+      padding: 14mm 14mm 12mm;
+      background: #14120f;
+      display: flex;
+      flex-direction: column;
+      gap: 8mm;
+    }
+    header { border-bottom: 3px solid #e7c36a; padding-bottom: 4mm; }
+    .course { letter-spacing: 0.16em; text-transform: uppercase; font-size: 11pt; color: #e7c36a; }
+    h1 { margin: 2mm 0 0; font-size: 36pt; line-height: 0.95; font-weight: 750; }
+    .lead { margin: 3mm 0 0; font-size: 13pt; max-width: 42em; color: #d9d3c7; }
+    .grid { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 6mm; flex: 1; }
+    section { background: #1c1915; border: 1px solid #3a342b; padding: 5mm; }
+    h2 { margin: 0 0 3mm; font-size: 13pt; letter-spacing: 0.04em; text-transform: uppercase; color: #e7c36a; }
+    p, li { font-size: 11.5pt; line-height: 1.35; }
+    ul { margin: 0; padding-left: 1.1em; }
+    table { width: 100%; border-collapse: collapse; font-size: 11pt; }
+    th, td { text-align: left; padding: 1.4mm 0; border-bottom: 1px solid #3a342b; }
+    th { color: #e7c36a; font-weight: 650; }
+    .keys { font-family: Consolas, "Courier New", monospace; font-size: 12pt; line-height: 1.45; }
+    footer { font-size: 10pt; color: #b7b0a4; }
+    @media screen {
+      body { background: #2a2a2a; padding: 12px 0 24px; }
+    }
+  </style>
+</head>
+<body>
+  <article class="sheet">
+    <header>
+      <div class="course">COMP 3021 · Computer Architecture · Arcade Day</div>
+      <h1>CHIP-8<br>console</h1>
+      <p class="lead">A 1970s game machine, rebuilt. Drop in a ROM and the console fetches, decodes, and runs each two-byte instruction, then draws a 64×32 screen.</p>
+    </header>
+    <div class="grid">
+      <section>
+        <h2>Sit down and play</h2>
+        <table>
+          <thead><tr><th>Game</th><th>Speed</th></tr></thead>
+          <tbody>
+            <tr><td>Breakout</td><td>7 instructions / frame</td></tr>
+            <tr><td>Flight Runner</td><td>15</td></tr>
+            <tr><td>Down-8</td><td>15</td></tr>
+            <tr><td>Cave Explorer</td><td>20</td></tr>
+            <tr><td>Super Pong</td><td>30</td></tr>
+            <tr><td>Slippery Slope</td><td>30</td></tr>
+          </tbody>
+        </table>
+        <p>Move with W A S D. Action is E. Drop a <span class="keys">.ch8</span> file onto the window to load another game.</p>
+      </section>
+      <section>
+        <h2>Keypad</h2>
+        <p class="keys">1 2 3 4<br>Q W E R<br>A S D F<br>Z X C V</p>
+        <p>Space pauses. N steps one instruction. M steps one frame. Backspace resets. Esc quits.</p>
+      </section>
+      <section>
+        <h2>What is running</h2>
+        <ul>
+          <li>4 KB of memory, 16 registers, and a stack of 16 return addresses.</li>
+          <li>60 frames per second. The delay and sound timers count down once per frame.</li>
+          <li>Sprites are drawn by XOR. A beep plays while the sound timer is running.</li>
+          <li>The same machine records play for the cache and CPI study.</li>
+        </ul>
+      </section>
+      <section>
+        <h2>Try this</h2>
+        <p>Start Breakout, pause with Space, and press N. Each press is one real instruction. That is the whole computer: fetch, decode, execute.</p>
+      </section>
+    </div>
+    <footer>Games from the CHIP-8 Archive (CC0). Open this file and print it on one A4 page.</footer>
+  </article>
+</body>
+</html>
