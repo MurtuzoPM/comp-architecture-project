@@ -80,8 +80,8 @@ Octo games usually move with W A S D (keypad 5, 7, 8, 9) and act with E (keypad 
 | 1-chip8-logo, 2-ibm-logo | OK |
 | 3-corax+ | all pass |
 | 4-flags | all pass |
-| 5-quirks (CHIP-8 mode) | all pass: VF reset, memory, display wait, clipping, shifting, jumping |
-| 6-keypad | EX9E, EXA1, and FX0A pass |
+| 5-quirks (CHIP-8 mode) | all pass, locked by the unit test: VF reset, memory, display wait, clipping, shifting, jumping |
+| 6-keypad | EX9E, EXA1, and FX0A are checked in the unit tests. The ROM itself waits for keys, so it is played by hand |
 
 ## Games
 

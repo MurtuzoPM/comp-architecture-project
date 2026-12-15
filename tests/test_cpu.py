@@ -1,5 +1,6 @@
 """Final CPU checks. Run with: python -m unittest -v"""
 
+import hashlib
 import os
 import tempfile
 import unittest
@@ -99,6 +100,24 @@ class TestControlFlow(unittest.TestCase):
         with self.assertRaises(Chip8Error):
             machine.step()
 
+    def test_skip_if_key_is_pressed(self):
+        up = load_program(0xE09E)
+        up.step()
+        self.assertEqual(up.pc, 0x202)
+        held = load_program(0xE09E)
+        held.set_key(0, True)
+        held.step()
+        self.assertEqual(held.pc, 0x204)
+
+    def test_skip_if_key_is_not_pressed(self):
+        up = load_program(0xE0A1)
+        up.step()
+        self.assertEqual(up.pc, 0x204)
+        held = load_program(0xE0A1)
+        held.set_key(0, True)
+        held.step()
+        self.assertEqual(held.pc, 0x202)
+
 
 class TestMemoryAndTimers(unittest.TestCase):
     def test_bcd_stores_three_digits(self):
@@ -180,6 +199,16 @@ class TestKnownRoms(unittest.TestCase):
         machine = play("roms/tests/2-ibm-logo.ch8", 30)
         self.assertEqual(machine.pc, 0x228)
         self.assertGreater(machine.lit_pixels(), 200)
+
+    def test_chip8_quirks_rom_keeps_a_passing_screen(self):
+        machine = play("roms/tests/5-quirks.ch8", 900, poke={0x1FF: 1})
+        self.assertEqual(machine.pc, 0x780)
+        self.assertEqual(machine.lit_pixels(), 492)
+        digest = hashlib.sha256(bytes(machine.display)).hexdigest()
+        self.assertEqual(
+            digest,
+            "f8ab85a05e8e56bbf24a5f15e3f5d1597ca11e9f7e9219af5aeeba9d5a3e37a3",
+        )
 
     def test_corax_and_flags_match_a_passing_screen(self):
         expected = {
