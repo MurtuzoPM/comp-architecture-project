@@ -106,6 +106,39 @@ class TestInstructions(unittest.TestCase):
         with self.assertRaises(Chip8Error):
             cpu.step()
 
+    def test_jump_and_index(self):
+        cpu = cpu_with(0xA123, 0x1300)
+        cpu.step()
+        self.assertEqual(cpu.I, 0x123)
+        cpu.step()
+        self.assertEqual(cpu.pc, 0x300)
+
+    def test_skip_when_equal_and_not_equal(self):
+        cpu = cpu_with(0x6007, 0x3007, 0x6000, 0x4001)
+        cpu.step()
+        cpu.step()
+        self.assertEqual(cpu.pc, 0x206)
+        self.assertEqual(cpu.V[0], 0x07)
+        cpu.step()
+        self.assertEqual(cpu.pc, 0x20A)
+
+    def test_or_clears_vf(self):
+        cpu = cpu_with(0x60F0, 0x6110, 0x8014, 0x8011)
+        for _ in range(4):
+            cpu.step()
+        self.assertEqual(cpu.V[0], 0x10)
+        self.assertEqual(cpu.V[0xF], 0)
+
+    def test_delay_timer_counts_down_once_per_tick(self):
+        cpu = cpu_with(0x6005, 0xF015, 0xF007)
+        cpu.step()
+        cpu.step()
+        self.assertEqual(cpu.delay_timer, 5)
+        cpu.tick_timers()
+        cpu.step()
+        self.assertEqual(cpu.V[0], 4)
+        self.assertEqual(cpu.delay_timer, 4)
+
 
 class TestPoke(unittest.TestCase):
     def test_set_rejects_an_address_past_memory(self):
@@ -146,7 +179,7 @@ class TestSuiteRoms(unittest.TestCase):
     def test_ibm_logo(self):
         cpu = run_rom("roms/tests/2-ibm-logo.ch8", 30)
         self.assertEqual(cpu.pc, 0x228)           # sitting in the final loop
-        self.assertGreater(cpu.screen_text().count("#"), 200)
+        self.assertGreater(cpu.lit_pixels(), 200)
 
     def test_corax_and_flags_have_no_errors(self):
         # A failed check draws a cross. A known pixel count means every mark passed.
@@ -154,7 +187,7 @@ class TestSuiteRoms(unittest.TestCase):
                                       ("roms/tests/4-flags.ch8", 400, 495)]:
             with self.subTest(rom=rom):
                 cpu = run_rom(rom, frames)
-                self.assertEqual(cpu.screen_text().count("#"), expected)
+                self.assertEqual(cpu.lit_pixels(), expected)
 
 
 if __name__ == "__main__":

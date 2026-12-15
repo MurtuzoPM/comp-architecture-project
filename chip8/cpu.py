@@ -135,6 +135,10 @@ class Chip8:
     def pixel(self, x, y):
         return self.display[y * W + x]
 
+    def lit_pixels(self):
+        """Number of framebuffer cells that are on."""
+        return sum(self.display)
+
     def screen_text(self, on="#", off="."):
         lines = []
         for y in range(H):
