@@ -20,20 +20,20 @@
       background: #14120f;
       display: flex;
       flex-direction: column;
-      gap: 8mm;
+      gap: 5mm;
     }
-    header { border-bottom: 3px solid #e7c36a; padding-bottom: 4mm; }
-    .course { letter-spacing: 0.16em; text-transform: uppercase; font-size: 11pt; color: #e7c36a; }
+    header { border-bottom: 3px solid #ffa500; padding-bottom: 4mm; }
+    .course { letter-spacing: 0.16em; text-transform: uppercase; font-size: 11pt; color: #ffa500; }
     h1 { margin: 2mm 0 0; font-size: 36pt; line-height: 0.95; font-weight: 750; }
     .lead { margin: 3mm 0 0; font-size: 13pt; max-width: 42em; color: #d9d3c7; }
-    .grid { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 6mm; flex: 1; }
-    section { background: #1c1915; border: 1px solid #3a342b; padding: 5mm; }
-    h2 { margin: 0 0 3mm; font-size: 13pt; letter-spacing: 0.04em; text-transform: uppercase; color: #e7c36a; }
-    p, li { font-size: 11.5pt; line-height: 1.35; }
+    .grid { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 4mm; flex: 1; }
+    section { background: #1c1915; border: 1px solid #3a342b; padding: 4mm; }
+    h2 { margin: 0 0 3mm; font-size: 13pt; letter-spacing: 0.04em; text-transform: uppercase; color: #ffa500; }
+    p, li { font-size: 10.5pt; line-height: 1.3; }
     ul { margin: 0; padding-left: 1.1em; }
     table { width: 100%; border-collapse: collapse; font-size: 11pt; }
-    th, td { text-align: left; padding: 1.4mm 0; border-bottom: 1px solid #3a342b; }
-    th { color: #e7c36a; font-weight: 650; }
+    th, td { text-align: left; padding: 1mm 0; border-bottom: 1px solid #3a342b; }
+    th { color: #ffa500; font-weight: 650; }
     .keys { font-family: Consolas, "Courier New", monospace; font-size: 12pt; line-height: 1.45; }
     footer { font-size: 10pt; color: #b7b0a4; }
     @media screen {
@@ -44,7 +44,7 @@
 <body>
   <article class="sheet">
     <header>
-      <div class="course">COMP 3021 · Computer Architecture · Arcade Day</div>
+      <div class="course">COMP 3021 · Computer Architecture · Arcade Day · Team F</div>
       <h1>CHIP-8<br>console</h1>
       <p class="lead">A 1970s game machine, rebuilt. Drop in a ROM and the console fetches, decodes, and runs each two-byte instruction, then draws a 64×32 screen.</p>
     </header>
@@ -81,6 +81,19 @@
       <section>
         <h2>Try this</h2>
         <p>Start Breakout, pause with Space, and press N. Each press is one real instruction. That is the whole computer: fetch, decode, execute.</p>
+      </section>
+      <section>
+        <h2>What we measured</h2>
+        <ul>
+          <li>CPI 1.96–2.61 on a 1 MHz clock. Two minutes of play use about 0.1% of the CPU's time.</li>
+          <li>41–69% of instructions are taken jumps, skips and calls, so a 5-stage pipeline gains only 1.01–1.10×.</li>
+          <li>Best cache: 512 B, 2-way, 16-byte blocks. At most 0.1% misses, AMAT ≤ 1.02 cycles.</li>
+          <li>Super Pong waits for a key 55% of the time: a one-instruction loop the cache loves.</li>
+        </ul>
+      </section>
+      <section>
+        <h2>Our instruction: 8XYD</h2>
+        <p>VX = |VX − VY|, the distance between two registers, always positive. Run <span class="keys">roms/extra_test.ch8</span> to see it: 50 20 → 30, 20 50 → 30, 01 FF → FE.</p>
       </section>
     </div>
     <footer>Games from the CHIP-8 Archive (CC0). Open this file and print it on one A4 page.</footer>

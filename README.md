@@ -1,6 +1,6 @@
 # CHIP-8 Emulator
 
-A small CHIP-8 machine for COMP 3021. Load a ROM, play it in a window, or run it in the terminal and print the screen as text. The same interpreter also feeds the week-3 study: instruction mix, CPI, a 5-stage pipeline, and a cache sweep.
+A small CHIP-8 machine for COMP 3021, Team F. Load a ROM, play it in a window, or run it in the terminal and print the screen as text. The same interpreter also feeds the week-3 study: instruction mix, CPI, a 5-stage pipeline, and a cache sweep.
 
 The CPU lives in `chip8/cpu.py` and never draws a window. `main.py` is the pygame-ce console around it.
 
@@ -60,7 +60,8 @@ Octo games usually move with W A S D (keypad 5, 7, 8, 9) and act with E (keypad 
 | Path | Role |
 |---|---|
 | `chip8/cpu.py` | Registers, 4 KB memory, fetch / decode / execute, timers, sprites, trace |
-| `chip8/config.py` | Colours, speed, keypad, VIP quirks, ROM size limit |
+| `chip8/config.py` | Colours (orange on black), speed, keypad, VIP quirks, ROM size limit |
+| `tools/make_extra_test.py` | Builds `roms/extra_test.ch8`, the hex test program for 8XYD |
 | `main.py` | 64×32 screen at 10×10 pixels, 60 FPS, keypad, beep, pause, step, reset |
 | `text_mode.py` | Headless run; the framebuffer is printed as text |
 | `tests/test_cpu.py` | Instructions, ROM limits, and known-good screens |
@@ -71,6 +72,7 @@ Octo games usually move with W A S D (keypad 5, 7, 8, 9) and act with E (keypad 
 * **Fetch.** `opcode = (mem[pc] << 8) | mem[pc+1]`, then `pc` moves forward by 2. X, Y, N, NN, and NNN come out with shifts and masks. A `match` on the top nibble picks the instruction.
 * **Time.** 60 frames per second, 11 instructions in each frame. Change that with `--ipf` or with `+` and `-`. The delay and sound timers count down once per frame, not once per opcode.
 * **Draw.** `DXYN` XORs a sprite into the framebuffer. VF is set when a lit pixel is turned off. The anchor wraps. Pixels that would leave the screen are cut off.
+* **Extra instruction (Team F).** `8XYD` sets VX = |VX − VY|, always positive. VF is left unchanged, because the variant sheet does not mention it.
 * **VIP quirks,** from the assignment table in `chip8/config.py`: `8XY1/2/3` clear VF, `8XY6/8XYE` shift VY, `FX55/FX65` advance I, `DXYN` waits for the next frame, sprites clip, and `BNNN` adds V0. `FX0A` finishes when the key is released.
 
 ## Test ROMs
@@ -105,7 +107,7 @@ Record two minutes of play if you want the numbers to follow your hands. With no
 .venv/bin/python -m analysis.run_all
 ```
 
-The sweep takes about ten seconds and writes `report/results.md`, `report/figures/`, and one CSV per game.
+The sweep takes about ten seconds and writes `report/results.md`, `report/figures/`, and one CSV per game. `./tools/build_report.sh` turns `report/REPORT.md` into `report/REPORT.pdf` (needs pandoc and Chrome).
 
 | File | Role |
 |---|---|
@@ -115,10 +117,38 @@ The sweep takes about ten seconds and writes `report/results.md`, `report/figure
 | `analysis/cache.py` | Size, block size, direct-mapped / 2-way / 4-way, LRU |
 | `analysis/run_all.py` | Runs the sweep and writes the report |
 
-## Still open
+## Extra instruction test program
 
-These three items wait on the variant sheet:
+```bash
+.venv/bin/python tools/make_extra_test.py              # rebuilds roms/extra_test.ch8 and prints its hex
+.venv/bin/python main.py roms/extra_test.ch8
+.venv/bin/python text_mode.py roms/extra_test.ch8 --frames 60
+```
 
-* the extra instruction and the hex program that tests it (week 1, step 7)
-* the team colours (`chip8/config.py` is still white on black)
-* the three games, the DXYN cost per sprite row, and the miss penalty in `analysis/variant.py`, then the performance report
+Each line on the screen is VX, VY and the result of `8XYD`:
+
+| VX | VY | Result | Checks |
+|---|---|---|---|
+| 50 | 20 | 30 | VX > VY |
+| 20 | 50 | 30 | VX < VY |
+| 77 | 77 | 00 | equal values |
+| 01 | FF | FE | largest gap, no wrap-around |
+
+## Team F variant
+
+| Item | Value |
+|---|---|
+| Extra instruction | `8XYD`: VX = \|VX − VY\| |
+| DXYN cost per row | 3 cycles |
+| Miss penalty | 25 cycles |
+| Screen colours | orange on black |
+| Games analysed | br8kout, flightrunner, superpong |
+
+## Submission
+
+| Item | Where |
+|---|---|
+| Git repository | https://github.com/MurtuzoPM/comp-architecture-project |
+| Performance report | `report/REPORT.pdf` (source `report/REPORT.md`, tables `report/results.md`) |
+| Extra instruction test program | `roms/extra_test.ch8`, source `tools/make_extra_test.py` |
+| Arcade Day poster | `poster/arcade-day.pdf` (source `poster/arcade-day.html`) |
