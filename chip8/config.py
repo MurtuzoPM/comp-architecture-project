@@ -5,8 +5,8 @@ SCREEN_W = 64
 SCREEN_H = 32
 PIXEL_SIZE = 10                     # one CHIP-8 pixel drawn as a 10x10 block
 
-# Screen colours (R, G, B). White pixels on a black field.
-COLOR_ON = (255, 255, 255)
+# Screen colours (R, G, B). Team F variant sheet: orange on black.
+COLOR_ON = (255, 165, 0)
 COLOR_OFF = (0, 0, 0)
 
 # ---- Timing -------------------------------------------------------------
