@@ -72,6 +72,37 @@ class TestArithmetic(unittest.TestCase):
         self.assertEqual(machine.V[0xF], 0)
 
 
+class TestExtraInstruction(unittest.TestCase):
+    """Team F variant: 8XYD sets VX = |VX - VY|."""
+
+    def difference(self, vx, vy):
+        machine = load_program(0x6000 | vx, 0x6100 | vy, 0x801D)
+        advance(machine, 3)
+        return machine.V[0]
+
+    def test_vx_larger_than_vy(self):
+        self.assertEqual(self.difference(0x50, 0x20), 0x30)
+
+    def test_vy_larger_than_vx_stays_positive(self):
+        self.assertEqual(self.difference(0x20, 0x50), 0x30)
+
+    def test_equal_values_give_zero(self):
+        self.assertEqual(self.difference(0x77, 0x77), 0x00)
+
+    def test_largest_gap_does_not_wrap(self):
+        self.assertEqual(self.difference(0x01, 0xFF), 0xFE)
+        self.assertEqual(self.difference(0xFF, 0x00), 0xFF)
+
+    def test_vf_is_left_unchanged(self):
+        machine = load_program(0x6F07, 0x6020, 0x6150, 0x801D)
+        advance(machine, 4)
+        self.assertEqual(machine.V[0xF], 0x07)
+
+    def test_extra_test_rom_runs_to_its_final_loop(self):
+        machine = play("roms/extra_test.ch8", 60)
+        self.assertEqual(machine.pc, 0x25C)
+
+
 class TestControlFlow(unittest.TestCase):
     def test_call_and_return_restore_the_caller(self):
         machine = load_program(0x2204, 0x0000, 0x00EE)

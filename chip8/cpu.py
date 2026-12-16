@@ -316,6 +316,10 @@ class Chip8:
                 src = vy if self.quirks.shift_uses_vy else vx
                 V[x] = (src << 1) & 0xFF
                 V[0xF] = (src >> 7) & 1
+            case 0xD:
+                # Team F extra instruction: VX = |VX - VY|, always positive.
+                # The variant sheet says nothing about VF, so VF is unchanged.
+                V[x] = vx - vy if vx >= vy else vy - vx
             case _:
                 self._unknown(opcode)
 
