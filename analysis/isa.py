@@ -40,6 +40,7 @@ GROUP_OF = {
     # arithmetic / logic: compute a new value
     "7XNN": ALU, "8XY1": ALU, "8XY2": ALU, "8XY3": ALU, "8XY4": ALU,
     "8XY5": ALU, "8XY6": ALU, "8XY7": ALU, "8XYE": ALU, "CXNN": ALU,
+    "8XYD": ALU,                      # Team F extra: VX = |VX - VY|
     "FX1E": ALU,
     # data transfer: move a value (registers, timers, memory, screen)
     "00E0": DATA, "6XNN": DATA, "8XY0": DATA, "ANNN": DATA, "DXYN": DATA,
@@ -83,7 +84,7 @@ def reads(name, op):
                 "FX15", "FX18", "FX1E", "FX29", "FX33"):
         return {x}
     if name in ("5XY0", "9XY0", "8XY1", "8XY2", "8XY3", "8XY4",
-                "8XY5", "8XY7", "DXYN"):
+                "8XY5", "8XY7", "8XYD", "DXYN"):
         return {x, y}
     if name in ("8XY0", "8XY6", "8XYE"):      # VIP shifts and copies read VY
         return {y}

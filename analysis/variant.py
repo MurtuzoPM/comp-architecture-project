@@ -1,13 +1,13 @@
 """Constants for the week-3 performance run.
 
-Anything left as None still has to come from the variant sheet.
+Team F variant sheet values.
 Fill those in, then run:   python -m analysis.run_all
 """
 
 # ---- From the variant sheet ------------------------------------------------
-GAMES = None                  # three titles under roms/games, e.g. ["a", "b", "c"]
-DRAW_ROW_COST = None          # extra cycles charged for each row of a DXYN sprite
-MISS_PENALTY = None           # cycles added on a cache miss
+GAMES = ["br8kout", "flightrunner", "superpong"]   # chosen by the team (sheet leaves it to us)
+DRAW_ROW_COST = 3             # Team F: extra cycles charged for each row of a DXYN sprite
+MISS_PENALTY = 25             # Team F: cycles added on a cache miss
 
 # ---- Fixed by the assignment -----------------------------------------------
 HIT_TIME = 1                  # cycles on a hit
